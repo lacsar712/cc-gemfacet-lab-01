@@ -144,4 +144,52 @@ table.data th, table.data td {
 @media (max-width: 800px) {
   .gem-shell { grid-template-columns: 1fr; }
   .gem-aside { position: relative; height: auto; grid-template-columns: 56px 1fr; }
+  .gf-chip-row { grid-template-columns: 1fr; }
 }
+
+/* GF-F01 · 切向芯片板 / 点收对账灯（待点收与正式规划分轨） */
+.gf-board { display: flex; flex-direction: column; gap: 0.9rem; }
+.gf-board-group h3 {
+  margin: 0 0 0.5rem; font-size: 0.95rem; color: #d9ccf5;
+  display: flex; align-items: center; gap: 0.5rem;
+}
+.gf-count {
+  display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem;
+  padding: 0 0.35rem; border-radius: 999px; font-size: 0.78rem;
+  background: rgba(123, 44, 191, 0.45); color: #fff;
+}
+.gf-chip-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 0.6rem; }
+.gf-chip {
+  border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem;
+  background: rgba(30, 18, 48, 0.78); display: flex; flex-direction: column; gap: 0.35rem;
+}
+.gf-chip header { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; }
+.gf-chip-no { color: var(--ink); font-size: 0.95rem; }
+.gf-chip-pending { border-color: rgba(224, 112, 144, 0.65); box-shadow: inset 0 0 0 1px rgba(224, 112, 144, 0.12); }
+.gf-chip-formal { border-color: rgba(95, 208, 165, 0.55); }
+.gf-chip-trial { border-color: rgba(224, 179, 77, 0.55); }
+.gf-chip-shadow { border-style: dashed; border-color: rgba(224, 112, 144, 0.5); }
+.gf-reject-reason {
+  margin: 0; color: #ffc2d4; font-size: 0.82rem; line-height: 1.45;
+  background: rgba(224, 112, 144, 0.12); border-radius: 6px; padding: 0.35rem 0.45rem;
+}
+.gf-chip-line { margin: 0; font-size: 0.85rem; color: #e6ddfa; }
+.gf-chip-meta { margin: 0; font-size: 0.74rem; color: var(--muted); }
+.gf-lamp { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.lamp-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; }
+.lamp-green { color: var(--ok); }
+.lamp-green .lamp-dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.lamp-red { color: var(--bad); }
+.lamp-red .lamp-dot { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
+.lamp-unknown { color: var(--muted); }
+.lamp-unknown .lamp-dot { background: var(--muted); }
+.gf-rec { margin: 0; padding: 0.45rem 0.6rem; border-radius: 8px; font-size: 0.86rem; }
+.gf-rec.ok { background: rgba(95, 208, 165, 0.12); border: 1px solid rgba(95, 208, 165, 0.4); color: var(--ok); }
+.gf-rec.bad { background: rgba(224, 112, 144, 0.12); border: 1px solid rgba(224, 112, 144, 0.45); color: #ffc2d4; }
+.gf-lamps { overflow-x: auto; }
+.gf-lamp-table .gf-lamp-reason { color: #e6ddfa; font-size: 0.82rem; max-width: 380px; line-height: 1.45; }
+.card-head button {
+  background: rgba(123, 44, 191, 0.5); color: #f3ecff; border: 1px solid var(--violet);
+  border-radius: 6px; padding: 0.3rem 0.7rem; font-size: 0.82rem; cursor: pointer;
+}
+.card-head button:hover { background: rgba(123, 44, 191, 0.8); }

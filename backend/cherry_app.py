@@ -159,17 +159,27 @@ class ApiRoot:
         if path == "gem/overview" and method == "GET":
             _user()
             return _json(gem_gate.lab_overview())
+        if path == "gem/plan-board" and method == "GET":
+            _user()
+            return _json(gem_gate.plan_board())
+        if path == "gem/reconcile" and method == "GET":
+            _user()
+            return _json(gem_gate.reconcile())
         if path == "gem/triage" and method == "GET":
             _user()
             return _json({"items": gem_gate.triage_queue()})
         if path == "gem/self" and method == "GET":
             _user()
             return _json(gem_gate.self_check())
+        if path == "stones/lamps" and method == "GET":
+            _user()
+            return _json({"items": stone_svc.receipt_lamps()})
         if len(segments) >= 3 and segments[0] == "stone" and segments[2] == "cross" and method == "GET":
             stone_no = segments[1]
             _user()
             return _json({
                 "notes": stone_svc.stone_snapshot(stone_no),
+                "lamp": stone_svc.plan_gate_lamp(stone_no),
                 "snapshot": gem_gate.snapshot(stone_no),
                 "seal": gem_gate.can_seal_cert(stone_no),
             })

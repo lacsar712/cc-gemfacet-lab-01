@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""宝石切磨鉴证台 · 切向规划（宝石切磨主链，非渥堆/轧染/矿样同骨）。"""
+"""宝石切磨鉴证台 · 切向规划（宝石切磨主链；GF-F01 点收闸 + 争用占用）。"""
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from db import audit, connect, now_iso
@@ -19,6 +20,12 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     return dict(r) if r else None
 
 
+def board() -> dict[str, Any]:
+    """切向读集合分轨（待点收芯片 / 正式规划 / 试切 / 影子旁路），委托 gem_gate。"""
+    from services import gem_gate
+    return gem_gate.plan_board()
+
+
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", '试切')
@@ -33,23 +40,86 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
 
-
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
-    if 'actor' in ['plan_no', 'stone_no', 'cut_style', 'status', 'note', 'actor', 'created_at', 'updated_at']:
-        data["actor"] = actor or data.get("actor") or "system"
+    data["actor"] = actor or data.get("actor") or "system"
     cols = ['plan_no', 'stone_no', 'cut_style', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
-    with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO cut_plan (" + ", ".join(cols) + ") VALUES (" + ph + ")",
-            values,
-        )
-        conn.commit()
-        item_id = int(cur.lastrowid)
+
+    stone_no = str(data["stone_no"])
+    plan_no = str(data["plan_no"])
+
+    # 延迟导入：服务间依赖方向为 plan_svc → stone_svc（点收态）/ gem_gate（锁与闸），
+    # 避免包初始化期的任何循环导入。
+    from services import gem_gate, stone_svc
+
+    # 争用锁位：同一石号的立规划写口串行；锁内复核点收态并完成占用+插入同事务。
+    with gem_gate.plan_admission(stone_no):
+        lamp = stone_svc.plan_gate_lamp(stone_no)
+        if not lamp.get("plan_allowed"):
+            reason = lamp.get("reason") or f"原石 {stone_no} 未点收，禁立切向规划"
+            try:
+                audit("cut_plan", None, "gate_reject", reason, str(actor or "system"))
+            except Exception:  # 审计失败不得掩盖闸口拒绝
+                pass
+            raise gem_gate.PlanGateError(reason, code="PENDING_RECEIPT", stone_no=stone_no)
+
+        item_id: int | None = None
+        try:
+            with connect() as conn:
+                # 占用登记与规划行同一事务：plan_occupancy.stone_no 主键是
+                # 跨线程/跨进程的最终互斥，保证同窗双写只落一份。
+                conn.execute(
+                    "INSERT INTO plan_occupancy(stone_no, plan_no, actor, created_at)"
+                    " VALUES (?,?,?,?)",
+                    (stone_no, plan_no, str(data["actor"]), data["created_at"]),
+                )
+                cur = conn.execute(
+                    "INSERT INTO cut_plan (" + ", ".join(cols) + ") VALUES (" + ph + ")",
+                    values,
+                )
+                conn.commit()
+                item_id = int(cur.lastrowid)
+        except sqlite3.IntegrityError as exc:
+            existing_occ: dict[str, Any] | None = None
+            existing_plan_no: str | None = None
+            with connect() as conn2:
+                row = conn2.execute(
+                    "SELECT plan_no, actor FROM plan_occupancy WHERE stone_no=?", (stone_no,)
+                ).fetchone()
+                if row:
+                    existing_occ = dict(row)
+                row2 = conn2.execute(
+                    "SELECT plan_no FROM cut_plan WHERE plan_no=?", (plan_no,)
+                ).fetchone()
+                if row2:
+                    existing_plan_no = str(row2["plan_no"])
+
+            if existing_occ is not None:
+                reason = (
+                    f"原石 {stone_no} 已被规划 {existing_occ.get('plan_no')} 占用"
+                    f"（登记人 {existing_occ.get('actor') or 'system'}）；"
+                    f"同一石号同窗双写只落一份，本次规划 {plan_no} 拒绝写入"
+                )
+                try:
+                    audit("cut_plan", None, "gate_reject", reason, str(actor or "system"))
+                except Exception:
+                    pass
+                raise gem_gate.PlanGateError(
+                    reason, code="PLAN_OCCUPIED", stone_no=stone_no
+                ) from exc
+            if existing_plan_no is not None:
+                reason = f"规划号 {plan_no} 已存在，不得重复立规划"
+                try:
+                    audit("cut_plan", None, "gate_reject", reason, str(actor or "system"))
+                except Exception:
+                    pass
+                raise ValueError(reason) from exc
+            raise
+
     audit("cut_plan", item_id, "create", "切向规划写入", actor)
-    item = get_item(item_id)
+    item = get_item(item_id or -1)
     if not item:
         raise ValueError("写入后读取失败")
     return item
@@ -99,7 +169,11 @@ def page_bundle() -> dict[str, Any]:
         "title": "切向规划",
         "table": "cut_plan",
         "summary": summarize(),
-        "note": "切向规划写口只服务本工序；下游可读须走 gem_gate 联读。",
+        "note": (
+            "切向规划写口只服务本工序；立规划前须核原石点收灯：待点收禁立，"
+            "点收键读 stone_receipt_snapshot 已点收集合；同一石号按 gem_gate 锁位 + "
+            "plan_occupancy 占用，同窗双写只落一份；分轨读集合见 /api/gem/plan-board。"
+        ),
     }
 
 

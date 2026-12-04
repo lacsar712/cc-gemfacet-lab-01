@@ -123,6 +123,9 @@ window.GF = {
           const box = document.getElementById("summary-box");
           if (box) box.textContent = JSON.stringify({ summary: data.summary, page: data.page }, null, 2);
           await this.loadTriageHint("triage-hint");
+          if (typeof cfg.afterRefresh === "function") {
+            try { await cfg.afterRefresh(data); } catch (ex) { console.error("afterRefresh", ex); }
+          }
         } catch (ex) { this.flash(String(ex.message || ex), true); }
       };
       document.getElementById("btn-refresh")?.addEventListener("click", refresh);

@@ -11,12 +11,16 @@
   <main class="gem-main">
     <header class="gem-head">
       <h1>切向规划</h1>
-      <p class="muted">试切可改；正式切向后才开粗磨台</p>
+      <p class="muted">待点收原石禁立切向规划；试切可改，正式切向后才开粗磨台</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
-      <div class="card-head"><h2>在台数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head"><h2>切向芯片板 · 待点收与正式规划分轨</h2><button type="button" id="btn-board-refresh">重算读集合</button></div>
+      <div id="plan-board" class="gf-board">加载芯片板…</div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>在台数据（cut_plan 原表）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
     <section class="card">
